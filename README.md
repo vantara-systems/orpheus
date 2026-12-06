@@ -28,7 +28,7 @@ The system retains local historical data so service health can be reviewed beyon
 - SQLite storage with no external database service required
 - REST API for dashboards and external integrations
 - React dashboard using Cloudflare Kumo UI
-- Container deployment with Podman
+- Container deployment with Docker
 
 ## Architecture
 
@@ -202,33 +202,31 @@ The backend uses `modernc.org/sqlite`, a pure-Go SQLite driver, so the container
 Build the images:
 
 ```bash
-podman build -t localhost/orpheus-backend:latest -f Containerfile.backend .
-podman build -t localhost/orpheus-frontend:latest -f Containerfile.frontend ./dashboard
+docker build -t orpheus-backend:latest -f Dockerfile .
+docker build -t orpheus-frontend:latest ./dashboard
 ```
 
 Create the persistent data volume and run the services:
 
 ```bash
-podman volume create orpheus-data
+docker volume create orpheus-data
 
-podman run -d --name orpheus-backend \
+docker run -d --name orpheus-backend \
   --env-file .env \
   -v orpheus-data:/app/data \
   -p 8080:8080 \
-  localhost/orpheus-backend:latest
+  orpheus-backend:latest
 
-podman run -d --name orpheus-frontend \
+docker run -d --name orpheus-frontend \
   -p 8081:80 \
-  localhost/orpheus-frontend:latest
+  orpheus-frontend:latest
 ```
 
 For a compose-style setup:
 
 ```bash
-podman-compose up -d
+docker compose up -d
 ```
-
-Podman Quadlet files can be used to manage both containers as systemd services in production.
 
 ## CI/CD
 
