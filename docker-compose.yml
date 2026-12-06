@@ -2,8 +2,7 @@ services:
   backend:
     build:
       context: .
-      dockerfile: Containerfile
-    image: localhost/orpheus-backend:latest
+      dockerfile: Dockerfile
     container_name: orpheus-backend
     environment:
       DB_PATH: /app/data/orpheus.db
@@ -20,8 +19,7 @@ services:
   frontend:
     build:
       context: ./dashboard
-      dockerfile: Containerfile
-    image: localhost/orpheus-frontend:latest
+      dockerfile: Dockerfile
     container_name: orpheus-frontend
     ports:
       - "${FRONTEND_PORT:-8082}:80"
