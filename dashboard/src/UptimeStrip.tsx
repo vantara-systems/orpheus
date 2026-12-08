@@ -1,11 +1,11 @@
 import { Tooltip, TooltipProvider } from "@cloudflare/kumo"
+import { formatUptime } from "./format"
 import type { BucketStatus, UptimeBucket } from "./types"
 
 export interface UptimeStripProps {
   projectName: string
   uptimePercent: number
   buckets?: UptimeBucket[]
-  incidentCount?: number
   className?: string
 }
 
@@ -55,7 +55,6 @@ export default function UptimeStrip({
   projectName,
   uptimePercent,
   buckets = [],
-  incidentCount = 0,
   className = "",
 }: UptimeStripProps) {
   // Ensure we have 60 buckets (fallback to no_data if missing)
@@ -74,19 +73,10 @@ export default function UptimeStrip({
           }
         })
 
-  const incidentText =
-    incidentCount === 0
-      ? "no incidents"
-      : incidentCount === 1
-        ? "1 incident"
-        : `${incidentCount} incidents`
-
-  const formattedUptime =
-    uptimePercent === 100 || Number.isInteger(uptimePercent)
-      ? `${Math.round(uptimePercent)}%`
-      : `${uptimePercent.toFixed(1)}%`
-
-  const ariaLabel = `${projectName}: ${formattedUptime} uptime over the last 24 hours, ${incidentText}`
+  const hasChecks = buckets.some((b) => b.checks > 0)
+  const ariaLabel = hasChecks
+    ? `${projectName}: ${formatUptime(uptimePercent)} uptime over the last 24 hours`
+    : `${projectName}: no checks in the last 24 hours`
 
   // For responsive behavior: show last 30 buckets on <768px
   const cutoffIndex = totalBuckets - 30

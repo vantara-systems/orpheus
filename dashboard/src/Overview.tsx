@@ -3,6 +3,7 @@ import Panel from "./components/Panel"
 import StatRow from "./components/StatRow"
 import { SkeletonRow } from "./components/SkeletonRow"
 import type { ProjectWithUptime } from "./types"
+import { formatUptime } from "./format"
 import UptimeStrip from "./UptimeStrip"
 import { useOverviewData } from "./useOverviewData"
 
@@ -12,21 +13,20 @@ export default function Overview() {
   return (
     <AppShell currentRoute="overview">
       {error && (
-        <div className="mb-6 rounded-[10px] border border-[var(--color-error-border)] bg-[var(--color-error-bg)] p-4 flex items-center justify-between">
+        <div className="mb-6 rounded-xl border border-[var(--color-error-border)] bg-[var(--color-error-bg)] p-4 flex items-center justify-between">
           <div className="text-sm text-[var(--color-error-text)]">
             <span className="font-semibold">Failed to load overview data:</span> {error}
           </div>
           <button
             type="button"
             onClick={() => void refetch()}
-            className="px-3 py-1.5 text-xs font-medium rounded-md bg-[var(--color-panel)] border border-[var(--color-error-border)] text-[var(--color-error-text)] hover:bg-[var(--color-error-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--color-error-border)] cursor-pointer"
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--color-panel)] border border-[var(--color-error-border)] text-[var(--color-error-text)] hover:bg-[var(--color-error-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--color-error-border)] cursor-pointer"
           >
             Retry
           </button>
         </div>
       )}
 
-      {/* White Panel Container */}
       <Panel>
         {/* Summary Row */}
         <StatRow
@@ -57,12 +57,12 @@ export default function Overview() {
             <div className="py-16 px-4 text-center">
               <div className="text-base font-semibold text-[var(--color-text)]">No projects yet</div>
               <p className="mt-1 text-sm text-[var(--color-muted)]">
-                Start monitoring services by importing them from Cloudflare.
+                Start monitoring services by importing them from Cloudflare
               </p>
               <div className="mt-5">
                 <a
                   href="#/import"
-                  className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-[var(--color-panel)] bg-[var(--color-text)] hover:opacity-90 rounded-md shadow-xs focus:outline-none focus:ring-2 focus:ring-[var(--color-muted)] transition-opacity"
+                  className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-[var(--color-panel)] bg-[var(--color-text)] hover:opacity-90 rounded-lg shadow-xs focus:outline-none focus:ring-2 focus:ring-[var(--color-muted)] transition-opacity"
                 >
                   Import Cloudflare
                 </a>
@@ -105,11 +105,17 @@ export default function Overview() {
 }
 
 function ProjectRow({ project }: { project: ProjectWithUptime }) {
-  const uptimePct = project.uptime?.uptime_percent ?? project.uptime_24h_percent ?? 100
-  const isPerfect = uptimePct === 100
-
-  const uptimeText =
-    isPerfect || Number.isInteger(uptimePct) ? `${Math.round(uptimePct)}%` : `${uptimePct.toFixed(1)}%`
+  const hasChecks = project.uptime?.buckets.some((b) => b.checks > 0) ?? false
+  const uptimePct = hasChecks ? project.uptime!.uptime_percent : null
+  const uptimeText = formatUptime(uptimePct)
+  const uptimeColor =
+    uptimePct === null
+      ? "var(--color-muted)"
+      : !project.is_up
+        ? "var(--color-status-text-down)"
+        : uptimePct < 100
+          ? "var(--color-warning-text)"
+          : "var(--color-text)"
 
   const responseText =
     project.response_time_ms !== null && project.response_time_ms !== undefined
@@ -133,7 +139,7 @@ function ProjectRow({ project }: { project: ProjectWithUptime }) {
         {/* On mobile (<768px), display uptime % on the header row as well */}
         <div
           className="md:hidden font-semibold text-sm tabular-nums"
-          style={{ color: isPerfect ? "var(--color-status-text-up)" : "var(--color-status-text-down)" }}
+          style={{ color: uptimeColor }}
         >
           {uptimeText}
         </div>
@@ -143,7 +149,7 @@ function ProjectRow({ project }: { project: ProjectWithUptime }) {
       <div className="flex-1 flex items-center justify-start md:justify-center overflow-x-auto py-1">
         <UptimeStrip
           projectName={project.name}
-          uptimePercent={uptimePct}
+          uptimePercent={uptimePct ?? 0}
           buckets={project.uptime?.buckets}
         />
       </div>
@@ -151,7 +157,7 @@ function ProjectRow({ project }: { project: ProjectWithUptime }) {
       {/* Uptime % text right-aligned (desktop) */}
       <div
         className="hidden md:block w-20 text-right shrink-0 font-semibold text-sm sm:text-base tabular-nums"
-        style={{ color: isPerfect ? "var(--color-status-text-up)" : "var(--color-status-text-down)" }}
+        style={{ color: uptimeColor }}
       >
         {uptimeText}
       </div>

@@ -57,3 +57,13 @@ code, kbd, samp, pre, .font-mono {
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
   font-variant-numeric: tabular-nums;
 }
+
+/* Kumo tables default to near-black fills; match them to Panel. */
+table {
+  --color-kumo-base: var(--color-panel);
+  --color-kumo-elevated: var(--color-panel);
+}
+
+table thead th {
+  background-color: var(--color-hover);
+}

@@ -104,7 +104,7 @@ export default function Incidents() {
   if (error) {
     return (
       <AppShell currentRoute="incidents">
-        <div className="rounded-[10px] border border-[var(--color-error-border)] bg-[var(--color-error-bg)] p-4 text-sm text-[var(--color-error-text)]">
+        <div className="rounded-xl border border-[var(--color-error-border)] bg-[var(--color-error-bg)] p-4 text-sm text-[var(--color-error-text)]">
           Failed to load incidents: {error}
         </div>
       </AppShell>
@@ -128,8 +128,8 @@ export default function Incidents() {
         <div className="border-t border-[var(--color-border)] px-5 py-4 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-3">
             <h2 className="text-sm font-semibold text-[var(--color-text)]">Incidents · last 7 days</h2>
-            <p className="text-[10px] text-[var(--color-muted)]">
-              {loading ? "…" : `${weekTotal} in the last 7 days`}
+            <p className="text-xs text-[var(--color-muted)]">
+              {loading ? "…" : `${weekTotal} started`}
             </p>
           </div>
           <TimeseriesChart
@@ -161,7 +161,7 @@ export default function Incidents() {
             <div className="py-16 px-4 text-center">
               <div className="text-base font-semibold text-[var(--color-text)]">No incidents</div>
               <p className="mt-1 text-sm text-[var(--color-muted)]">
-                There are no open or resolved incidents to display.
+                There are no open or resolved incidents to display
               </p>
             </div>
           ) : (

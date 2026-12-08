@@ -6,7 +6,8 @@ import { Panel } from "./components/Panel"
 import { StatRow } from "./components/StatRow"
 import { StatusPill } from "./components/StatusPill"
 import echarts from "./echarts"
-import type { Project } from "./types"
+import type { Project, ProjectUptime } from "./types"
+import { formatUptime } from "./format"
 import UptimeStrip from "./UptimeStrip"
 
 type Check = { checked_at: string; status_code: number | null; response_time_ms: number | null }
@@ -54,12 +55,12 @@ function statusCodeSeries(checks: Check[]) {
 }
 
 const EMPTY_STATE_STYLE =
-  "py-16 px-4 text-center border-2 border-dashed border-[var(--color-border)] rounded-md bg-[var(--color-panel)]"
+  "py-16 px-4 text-center border-2 border-dashed border-[var(--color-border)] rounded-lg bg-[var(--color-panel)]"
 
 function NoAnalytics({ text }: { text: string }) {
   return (
     <div className={EMPTY_STATE_STYLE}>
-      <div className="text-base font-semibold text-[var(--color-text)]">No Cloudflare analytics yet.</div>
+      <div className="text-base font-semibold text-[var(--color-text)]">No Cloudflare analytics yet</div>
       <div className="mt-1 text-sm text-[var(--color-muted)]">{text}</div>
     </div>
   )
@@ -69,6 +70,7 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
   const [project, setProject] = useState<Project | null>(null)
   const [checks, setChecks] = useState<Check[]>([])
   const [metrics, setMetrics] = useState<Metric[]>([])
+  const [uptime, setUptime] = useState<ProjectUptime>()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -78,12 +80,14 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
       getJson<Project[]>("/api/projects"),
       getJson<Check[]>(`/api/projects/${projectId}/checks?range=24h`),
       getJson<Metric[]>(`/api/projects/${projectId}/metrics?range=7d`),
+      getJson<ProjectUptime[]>("/api/uptime?window=24h&buckets=60"),
     ])
-      .then(([projects, c, m]) => {
+      .then(([projects, c, m, u]) => {
         if (!alive) return
         setProject(projects.find((p) => p.id === projectId) ?? null)
         setChecks(c)
         setMetrics(m)
+        setUptime(u.find((item) => item.project_id === projectId))
         setLoading(false)
       })
       .catch((e) => alive && setError(String(e)))
@@ -95,7 +99,7 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
   if (error) {
     return (
       <AppShell currentRoute="detail">
-        <div className="rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-bg)] p-3 text-sm text-[var(--color-warning-text)]">
+        <div className="rounded-lg border border-[var(--color-error-border)] bg-[var(--color-error-bg)] p-4 text-sm text-[var(--color-error-text)]">
           Failed to load project: {error}
         </div>
       </AppShell>
@@ -149,52 +153,35 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
   const hasTrafficData = traffic.length > 0
   const hasStatusData = checks.length > 0
 
-  const uptimePct = project.uptime_24h_percent ?? 100
-  const uptimeText = uptimePct === 100 || Number.isInteger(uptimePct) ? `${Math.round(uptimePct)}%` : `${uptimePct.toFixed(1)}%`
+  const uptimePct = checks.length > 0 ? project.uptime_24h_percent : null
+  const lastCheckText = project.last_checked_at ? new Date(project.last_checked_at).toLocaleTimeString() : "—"
   const responseText = project.response_time_ms !== null ? `${project.response_time_ms} ms` : "—"
 
   return (
     <AppShell currentRoute="detail" breadcrumbLabel={project.name}>
       <div className="space-y-6">
-        {/* Header panel */}
-        <Panel className="p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <h1 className="text-base font-semibold text-[var(--color-text)]">{project.name}</h1>
-              <div className="mt-1 text-xs font-mono tabular-nums text-[var(--color-muted)]">{project.url}</div>
-            </div>
-            <StatusPill variant={project.is_up ? "up" : "down"}>
-              {project.is_up ? "Up" : "Down"}
+        <Panel>
+          <div className="flex items-center justify-between gap-4 border-b border-[var(--color-border)] px-5 py-4 sm:px-6">
+            <div className="min-w-0 truncate text-xs font-mono text-[var(--color-muted)]">{project.url}</div>
+            <StatusPill variant={!project.last_checked_at ? "neutral" : project.is_up ? "up" : "down"}>
+              {!project.last_checked_at ? "No checks" : project.is_up ? "Up" : "Down"}
             </StatusPill>
           </div>
-        </Panel>
-
-        {/* Summary stats */}
-        <Panel>
           <StatRow
             stats={[
-              { label: "Uptime 24h", value: uptimeText, loading: false },
-              { label: "Response", value: responseText, loading: false },
-              { label: "Last check", value: "-", loading: false },
+              { label: "Uptime 24h", value: formatUptime(uptimePct) },
+              { label: "Response", value: responseText },
+              { label: "Last check", value: lastCheckText },
             ]}
           />
-        </Panel>
-
-        {/* Uptime strip */}
-        <Panel className="px-5 py-4 sm:px-6">
-          <UptimeStrip projectName={project.name} uptimePercent={uptimePct} />
+          <div className="overflow-x-auto border-t border-[var(--color-border)] px-5 py-4 sm:px-6">
+            <UptimeStrip projectName={project.name} uptimePercent={uptimePct ?? 0} buckets={uptime?.buckets} />
+          </div>
         </Panel>
 
         {/* Response time chart */}
         <Panel className="p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-3">
-            <h2 className="text-sm font-semibold text-[var(--color-text)]">Response time · last 24h</h2>
-            <p className="text-[10px] text-[var(--color-muted)]">
-              {hasResponseData
-                ? `${responseTime.length} response time samples`
-                : "No response time data yet"}
-            </p>
-          </div>
+          <h2 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Response time · last 24h</h2>
           <TimeseriesChart
             echarts={echarts}
             isDarkMode
@@ -203,9 +190,10 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
               {
                 name: "Response time (ms)",
                 data: responseTime,
-                color: "#e7e9ee",
+                color: "#f6821f",
               },
             ]}
+            height={360}
             yAxisName="ms"
             ariaDescription={
               hasResponseData
@@ -215,14 +203,10 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
           />
         </Panel>
 
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         {/* Status code distribution */}
         <Panel className="p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-3">
-            <h2 className="text-sm font-semibold text-[var(--color-text)]">Status codes · last 24h</h2>
-            <p className="text-[10px] text-[var(--color-muted)]">
-              {hasStatusData ? `${checks.length} checks` : "No checks yet"}
-            </p>
-          </div>
+          <h2 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Status codes · last 24h</h2>
           {!hasStatusData ? (
             <div className={EMPTY_STATE_STYLE}>
               <div className="text-base font-semibold text-[var(--color-text)]">No checks yet</div>
@@ -234,7 +218,7 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
             <Chart
               echarts={echarts}
               isDarkMode
-              height={280}
+              height={220}
               options={{
                 aria: {
                   enabled: true,
@@ -262,12 +246,7 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
 
         {/* Latency p50/p99 chart */}
         <Panel className="p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-3">
-            <h2 className="text-sm font-semibold text-[var(--color-text)]">Latency p50 / p99 · last 7 days</h2>
-            <p className="text-[10px] text-[var(--color-muted)]">
-              {hasLatencyData ? `${p50.length} samples` : "No latency data yet"}
-            </p>
-          </div>
+          <h2 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Latency p50 / p99 · last 7 days</h2>
           {!hasLatencyData ? (
             <NoAnalytics text="Edge latency comes from zone HTTP analytics. Worker projects report request counts only." />
           ) : (
@@ -275,9 +254,10 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
               echarts={echarts}
               isDarkMode
               data={[
-                { name: "p50 (ms)", data: p50, color: ChartPalette.categorical(0, true) },
-                { name: "p99 (ms)", data: p99, color: ChartPalette.categorical(3, true) },
+                { name: "p50 (ms)", data: p50, color: "#98a1ad" },
+                { name: "p99 (ms)", data: p99, color: "#e7e9ee" },
               ]}
+              height={220}
               yAxisName="ms"
               tooltipValueFormat={(value) => `${Math.round(value)} ms`}
               ariaDescription={`p50 and p99 latency history for ${project.name} over the last 7 days, measured in milliseconds`}
@@ -287,12 +267,7 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
 
         {/* Traffic chart */}
         <Panel className="p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-3">
-            <h2 className="text-sm font-semibold text-[var(--color-text)]">Requests · last 7 days</h2>
-            <p className="text-[10px] text-[var(--color-muted)]">
-              {hasTrafficData ? `${traffic.length} samples` : "No traffic data yet"}
-            </p>
-          </div>
+          <h2 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Requests · last 7 days</h2>
           {!hasTrafficData ? (
             <NoAnalytics text="Connect a token with Account Analytics → Read to see request volume." />
           ) : (
@@ -300,7 +275,8 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
               echarts={echarts}
               isDarkMode
               type="bar"
-              data={[{ name: "Requests", data: traffic, color: ChartPalette.categorical(0, true) }]}
+              height={220}
+              data={[{ name: "Requests", data: traffic, color: "#98a1ad" }]}
               yAxisName="requests"
               yAxisMinInterval={1}
               tooltipValueFormat={(value) => value.toLocaleString()}
@@ -311,12 +287,7 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
 
         {/* Error rate chart */}
         <Panel className="p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-3">
-            <h2 className="text-sm font-semibold text-[var(--color-text)]">Error rate · last 7 days</h2>
-            <p className="text-[10px] text-[var(--color-muted)]">
-              {hasErrorData ? `${errorRate.length} samples` : "No data"}
-            </p>
-          </div>
+          <h2 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Error rate · last 7 days</h2>
           {!hasErrorData ? (
             <NoAnalytics text="Connect a token with Account Analytics → Read to see error rates." />
           ) : (
@@ -327,14 +298,16 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
                 {
                   name: "Error rate (%)",
                   data: errorRate,
-                  color: ChartPalette.categorical(1, true),
+                  color: "#98a1ad",
                 },
               ]}
+              height={220}
               yAxisName="%"
               ariaDescription={`Error rate history for ${project.name} over the last 7 days, measured in percent`}
             />
           )}
         </Panel>
+        </div>
       </div>
     </AppShell>
   )
