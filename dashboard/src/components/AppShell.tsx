@@ -16,7 +16,7 @@ const NAV_ITEMS: { route: AppRoute; href: string; label: string; icon: React.Ele
 ]
 
 const PAGE_META: Record<AppRoute, { title: string; subtitle: string }> = {
-  overview: { title: "Overview", subtitle: "Service health at a glance" },
+  overview: { title: "Overview", subtitle: "HTTP uptime over the last 24 hours" },
   incidents: { title: "Incidents", subtitle: "Open and resolved events" },
   import: { title: "Import Cloudflare", subtitle: "Add zones and Workers to monitoring" },
   detail: { title: "Project detail", subtitle: "Uptime, response time, and analytics" },
@@ -31,7 +31,7 @@ export function AppShell({ currentRoute = "overview", breadcrumbLabel, children 
     <div className="min-h-screen bg-[var(--color-page)] text-[var(--color-text)] font-sans antialiased">
       {/* Sidebar (desktop) */}
       <aside
-        className={`hidden md:flex fixed inset-y-0 left-0 z-30 w-64 flex-col border-r border-[var(--color-border)] bg-[var(--color-panel)] transition-transform duration-200 ${
+        className={`hidden md:flex fixed inset-y-0 left-0 z-30 w-64 flex-col border-r border-[var(--color-border)] bg-[var(--color-panel)] ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -62,7 +62,7 @@ export function AppShell({ currentRoute = "overview", breadcrumbLabel, children 
         onClick={() => setSidebarOpen((open) => !open)}
         aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
         aria-expanded={sidebarOpen}
-        className={`hidden md:flex fixed top-4 z-40 h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-panel)] text-[var(--color-muted)] shadow-sm transition-all duration-200 hover:text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-muted)] ${
+        className={`hidden md:flex fixed top-4 z-40 h-9 w-9 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-panel)] text-[var(--color-muted)] shadow-sm transition-colors hover:text-[var(--color-text)] focus:outline-none focus:ring-2 focus:ring-[var(--color-muted)] ${
           sidebarOpen ? "left-[15rem]" : "left-3"
         }`}
       >
@@ -70,15 +70,28 @@ export function AppShell({ currentRoute = "overview", breadcrumbLabel, children 
       </button>
 
       <div
-        className={`transition-[padding] duration-200 ${
-          sidebarOpen ? "md:pl-64" : "md:pl-14"
-        }`}
+        className={sidebarOpen ? "md:pl-64" : "md:pl-14"}
       >
         {/* Top bar */}
         <header className="sticky top-0 z-20 border-b border-[var(--color-border)] bg-[var(--color-page)]">
           <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-semibold text-[var(--color-text)]">{meta.title}</h1>
+              {currentRoute === "detail" ? (
+                <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm">
+                  <a
+                    href="#/"
+                    className="rounded text-[var(--color-muted)] hover:text-[var(--color-text)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--color-muted)]"
+                  >
+                    Overview
+                  </a>
+                  <span aria-hidden="true" className="text-[var(--color-muted)]">/</span>
+                  <h1 aria-current="page" className="truncate text-sm font-semibold">
+                    {breadcrumbLabel ?? "Project"}
+                  </h1>
+                </nav>
+              ) : (
+                <h1 className="truncate text-sm font-semibold text-[var(--color-text)]">{meta.title}</h1>
+              )}
               <p className="truncate text-xs text-[var(--color-muted)]">{meta.subtitle}</p>
             </div>
           </div>
@@ -92,29 +105,6 @@ export function AppShell({ currentRoute = "overview", breadcrumbLabel, children 
         </header>
 
         <main className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
-          {currentRoute === "detail" && (
-            <nav aria-label="Breadcrumb" className="mb-4 min-w-0">
-              <ol className="flex items-center gap-1.5 text-sm">
-                <li>
-                  <a
-                    href="#/"
-                    className="text-[var(--color-muted)] hover:text-[var(--color-text)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--color-muted)] rounded"
-                  >
-                    Overview
-                  </a>
-                </li>
-                <li aria-hidden="true" className="text-[var(--color-muted)]">
-                  &gt;
-                </li>
-                <li
-                  aria-current="page"
-                  className="truncate font-medium text-[var(--color-text)]"
-                >
-                  {breadcrumbLabel ?? "Project"}
-                </li>
-              </ol>
-            </nav>
-          )}
           {children}
         </main>
       </div>

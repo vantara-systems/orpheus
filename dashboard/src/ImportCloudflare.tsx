@@ -19,13 +19,13 @@ type Result = { key: string; label: string; url: string; ok: boolean; error?: st
 const workerKey = (worker: Worker) => `${worker.account_id}/${worker.name}`
 
 const CHIP_STYLE =
-  "inline-flex items-center gap-1 px-2 py-1 text-xs font-mono text-[var(--color-muted)] bg-[var(--color-status-fill-neutral)] rounded-md border border-[var(--color-border)]"
+  "inline-flex items-center gap-1 px-2 py-1 text-xs font-mono text-[var(--color-muted)] bg-[var(--color-status-fill-neutral)] rounded-lg border border-[var(--color-border)]"
 
 const ERROR_BOX_STYLE =
-  "rounded-md border border-[var(--color-warning)] bg-[var(--color-warning-bg)] p-3 mb-4 text-sm text-[var(--color-warning-text)]"
+  "rounded-lg border border-[var(--color-error-border)] bg-[var(--color-error-bg)] p-4 text-sm text-[var(--color-error-text)]"
 
 const EMPTY_STATE_STYLE =
-  "py-16 px-4 text-center border-2 border-dashed border-[var(--color-border)] rounded-md bg-[var(--color-panel)]"
+  "py-16 px-4 text-center border-2 border-dashed border-[var(--color-border)] rounded-lg bg-[var(--color-panel)]"
 
 export default function ImportCloudflare() {
   const [zones, setZones] = useState<Zone[]>([])
@@ -209,7 +209,7 @@ export default function ImportCloudflare() {
         {error && (
           <div className={ERROR_BOX_STYLE}>
             <strong className="font-medium">Failed to load zones:</strong> {error}
-            <div className="mt-1.5 text-xs text-[var(--color-warning-text)]">
+            <div className="mt-2 text-xs">
               Make sure CLOUDFLARE_API_TOKEN is set and has permission Zone → Zone → Read
               and Zone → Analytics → Read.
             </div>
@@ -226,13 +226,13 @@ export default function ImportCloudflare() {
             {!error && zones.length === 0 && (
               <div className={EMPTY_STATE_STYLE}>
                 <div className="text-base font-semibold text-[var(--color-text)]">
-                  All zones are connected, or the account has no zones.
+                  All zones are connected, or the account has no zones
                 </div>
               </div>
             )}
 
             {!error && zones.length > 0 && (
-              <div>
+              <div className="space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center gap-2">
                     <Button
@@ -294,7 +294,7 @@ export default function ImportCloudflare() {
                               aria-label={`URL for ${zone.name}`}
                               className="text-sm font-mono tabular-nums"
                             />
-                            <div className="mt-1 text-[10px] text-[var(--color-muted)]">
+                            <div className="mt-1 text-xs text-[var(--color-muted)]">
                               Checks start in ~10s
                             </div>
                           </Table.Cell>
@@ -309,12 +309,14 @@ export default function ImportCloudflare() {
         )}
 
         {/* Workers panel */}
-        <h2 className="text-sm font-semibold text-[var(--color-text)] mt-8">Workers</h2>
-        <p className="text-xs text-[var(--color-muted)] mb-4" style={{ maxWidth: 720 }}>
+        <div className="pt-2">
+        <h2 className="text-sm font-semibold text-[var(--color-text)]">Workers</h2>
+        <p className="mt-1 text-xs text-[var(--color-muted)]" style={{ maxWidth: 720 }}>
           Token needs permission Account → Workers Scripts → Read, Account Settings → Read, and
           Account Analytics → Read. Analytics Worker data is stored as request/error count per
           hour; CPU time is not used because it is not response time.
         </p>
+        </div>
 
         {workerError && (
           <div className={ERROR_BOX_STYLE}>
@@ -325,13 +327,13 @@ export default function ImportCloudflare() {
         {!loading && !workerError && workers.length === 0 && (
           <div className={EMPTY_STATE_STYLE}>
             <div className="text-base font-semibold text-[var(--color-text)]">
-              All Workers are connected, or the account has no Workers.
+              All Workers are connected, or the account has no Workers
             </div>
           </div>
         )}
 
         {!loading && workers.length > 0 && (
-          <div>
+          <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div className="flex items-center gap-2">
                 <Button
@@ -394,7 +396,7 @@ export default function ImportCloudflare() {
                             placeholder="https://name.account.workers.dev/"
                             className="text-sm font-mono tabular-nums"
                           />
-                          <div className="mt-1 text-[10px] text-[var(--color-muted)]">
+                          <div className="mt-1 text-xs text-[var(--color-muted)]">
                             Checks start in ~10s
                           </div>
                         </Table.Cell>
