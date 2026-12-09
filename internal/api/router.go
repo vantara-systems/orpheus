@@ -37,5 +37,5 @@ func NewRouter(db *sql.DB, cloudflareToken string) http.Handler {
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	})
-	return mux
+	return withRequestID(withRecovery(mux))
 }

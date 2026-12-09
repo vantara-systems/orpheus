@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log"
+	"log/slog"
 	"net/http"
+	"os"
 	"os/signal"
 	"syscall"
 	"time"
@@ -15,12 +18,26 @@ import (
 )
 
 func main() {
+	rollback := flag.Bool("rollback", false, "undo the latest database migration and exit")
+	flag.Parse()
+	// shortcut: log.Printf lines keep INFO level (slog bridges the std log), move to slog.Error calls when levels matter.
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+
 	cfg := config.Load()
-	db, err := storage.Open(cfg.DBPath, "migrations/0001_init.sql")
+	const migrations = "migrations/0001_init.sql"
+	db, err := storage.Open(cfg.DBPath, migrations)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer db.Close()
+	if *rollback {
+		name, err := storage.Rollback(db, migrations)
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("rolled back %s", name)
+		return
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
