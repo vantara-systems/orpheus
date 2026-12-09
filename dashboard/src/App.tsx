@@ -15,7 +15,7 @@ export default function App() {
 
   if (hash === "#/incidents") return <Incidents />
   if (hash === "#/import") return <ImportCloudflare />
-  const match = /^#\/projects\/(\d+)$/.exec(hash)
-  if (match) return <ProjectDetail projectId={Number(match[1])} />
+  const match = /^#\/projects\/([0-9a-f-]{36})$/i.exec(hash)
+  if (match) return <ProjectDetail projectId={match[1]} />
   return <Overview />
 }

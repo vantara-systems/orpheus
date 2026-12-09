@@ -132,13 +132,16 @@ func TestIncidentsProjectName(t *testing.T) {
 	}
 	var body []struct {
 		ID          int64     `json:"id"`
-		ProjectID   int64     `json:"project_id"`
+		ProjectID   string    `json:"project_id"`
 		ProjectName *string   `json:"project_name"`
 		Type        string    `json:"type"`
 		StartedAt   time.Time `json:"started_at"`
 	}
 	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatal(err)
+	}
+	if len(body) == 1 && body[0].ProjectID != project.UUID {
+		t.Fatalf("expected project_id %s, got %s", project.UUID, body[0].ProjectID)
 	}
 	if len(body) != 1 || body[0].ProjectName == nil || *body[0].ProjectName != "api-gateway" {
 		t.Fatalf("expected project_name api-gateway, got %+v", body)

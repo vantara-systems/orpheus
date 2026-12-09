@@ -3,9 +3,9 @@ package api
 import (
 	"database/sql"
 	"encoding/json"
+	"github.com/google/uuid"
 	"math"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -26,7 +26,7 @@ func handleProjects(db *sql.DB) http.HandlerFunc {
 				return
 			}
 			type resp struct {
-				ID                   int64      `json:"id"`
+				ID                   string     `json:"id"`
 				Name                 string     `json:"name"`
 				URL                  string     `json:"url"`
 				CloudflareZoneID     *string    `json:"cloudflare_zone_id"`
@@ -71,7 +71,7 @@ func handleProjects(db *sql.DB) http.HandlerFunc {
 					uptime = math.Round(uptime*10) / 10
 				}
 				out = append(out, resp{
-					ID:                   p.ID,
+					ID:                   p.UUID,
 					Name:                 p.Name,
 					URL:                  p.URL,
 					CloudflareZoneID:     p.CloudflareZoneID,
@@ -150,12 +150,11 @@ func handleProject(db *sql.DB) http.HandlerFunc {
 			http.NotFound(w, r)
 			return
 		}
-		id, err := strconv.ParseInt(idStr, 10, 64)
-		if err != nil {
+		if _, err := uuid.Parse(idStr); err != nil {
 			http.Error(w, "invalid id", http.StatusBadRequest)
 			return
 		}
-		existing, err := storage.GetProject(db, id)
+		existing, err := storage.GetProjectByUUID(db, idStr)
 		if err == sql.ErrNoRows {
 			http.Error(w, "not found", http.StatusNotFound)
 			return
@@ -206,7 +205,7 @@ func handleProject(db *sql.DB) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		updated, err := storage.GetProject(db, id)
+		updated, err := storage.GetProject(db, existing.ID)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

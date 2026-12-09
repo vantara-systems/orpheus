@@ -1,14 +1,17 @@
+import { useState } from "react"
 import AppShell from "./components/AppShell"
 import Panel from "./components/Panel"
 import StatRow from "./components/StatRow"
 import { SkeletonRow } from "./components/SkeletonRow"
-import type { ProjectWithUptime } from "./types"
+import { UPTIME_WINDOWS, type ProjectWithUptime, type UptimeWindow } from "./types"
 import { formatUptime } from "./format"
 import UptimeStrip from "./UptimeStrip"
 import { useOverviewData } from "./useOverviewData"
 
 export default function Overview() {
-  const { projects, summary, loading, error, refetch } = useOverviewData()
+  const [range, setRange] = useState<UptimeWindow>("24h")
+  const { projects, summary, loading, error, refetch } = useOverviewData(range)
+  const current = UPTIME_WINDOWS.find((w) => w.value === range)!
 
   return (
     <AppShell currentRoute="overview">
@@ -26,6 +29,20 @@ export default function Overview() {
           </button>
         </div>
       )}
+
+      <div role="group" aria-label="Time range" className="mb-3 flex justify-end gap-1">
+        {UPTIME_WINDOWS.map((w) => (
+          <button
+            key={w.value}
+            type="button"
+            aria-pressed={range === w.value}
+            onClick={() => setRange(w.value)}
+            className={`px-3 py-1 text-xs font-medium rounded-lg border border-[var(--color-border)] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[var(--color-muted)] ${range === w.value ? "bg-[var(--color-hover)] text-[var(--color-text)]" : "text-[var(--color-muted)] hover:bg-[var(--color-hover)]"}`}
+          >
+            {w.label}
+          </button>
+        ))}
+      </div>
 
       <Panel>
         {/* Summary Row */}
@@ -71,7 +88,7 @@ export default function Overview() {
           ) : (
             <div className="divide-y divide-[var(--color-border)]">
               {projects.map((project) => (
-                <ProjectRow key={project.id} project={project} />
+                <ProjectRow key={project.id} project={project} windowLabel={current.label} />
               ))}
             </div>
           )}
@@ -79,7 +96,7 @@ export default function Overview() {
 
         {/* Footer Line: Legend */}
         <div className="border-t border-[var(--color-border)] bg-[var(--color-hover)] px-5 py-3 text-xs text-[var(--color-muted)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>Each bar is a 24 min window · grey = no data</div>
+          <div>Each bar is a {current.bar} window · grey = no data · degraded = failed or slower than 2 s</div>
           <div className="flex items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-[var(--color-chart-up)]" />
@@ -104,7 +121,7 @@ export default function Overview() {
   )
 }
 
-function ProjectRow({ project }: { project: ProjectWithUptime }) {
+function ProjectRow({ project, windowLabel }: { project: ProjectWithUptime; windowLabel: string }) {
   const hasChecks = project.uptime?.buckets.some((b) => b.checks > 0) ?? false
   const uptimePct = hasChecks ? project.uptime!.uptime_percent : null
   const uptimeText = formatUptime(uptimePct)
@@ -149,6 +166,7 @@ function ProjectRow({ project }: { project: ProjectWithUptime }) {
       <div className="flex-1 flex items-center justify-start md:justify-center overflow-x-auto py-1">
         <UptimeStrip
           projectName={project.name}
+          windowLabel={windowLabel}
           uptimePercent={uptimePct ?? 0}
           buckets={project.uptime?.buckets}
         />

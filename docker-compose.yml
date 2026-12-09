@@ -10,6 +10,8 @@ services:
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
       FAILURE_THRESHOLD: ${FAILURE_THRESHOLD:-3}
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+      RETENTION_DAYS: ${RETENTION_DAYS:-35}
     volumes:
       - orpheus-data:/app/data
     ports:

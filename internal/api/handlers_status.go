@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"encoding/json"
+	"github.com/google/uuid"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,11 +18,12 @@ func handleChecks(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		id, ok := parseProjectID(w, r, "/checks")
+		pid, ok := parseProjectID(w, r, "/checks")
 		if !ok {
 			return
 		}
-		if _, err := storage.GetProject(db, id); err == sql.ErrNoRows {
+		project, err := storage.GetProjectByUUID(db, pid)
+		if err == sql.ErrNoRows {
 			http.Error(w, "not found", http.StatusNotFound)
 			return
 		} else if err != nil {
@@ -29,7 +31,7 @@ func handleChecks(db *sql.DB) http.HandlerFunc {
 			return
 		}
 		since := time.Now().UTC().Add(-parseRange(r.URL.Query().Get("range"), 24*time.Hour))
-		checks, err := storage.GetChecksByProject(db, id, since)
+		checks, err := storage.GetChecksByProject(db, project.ID, since)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -48,11 +50,12 @@ func handleMetrics(db *sql.DB) http.HandlerFunc {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		id, ok := parseProjectID(w, r, "/metrics")
+		pid, ok := parseProjectID(w, r, "/metrics")
 		if !ok {
 			return
 		}
-		if _, err := storage.GetProject(db, id); err == sql.ErrNoRows {
+		project, err := storage.GetProjectByUUID(db, pid)
+		if err == sql.ErrNoRows {
 			http.Error(w, "not found", http.StatusNotFound)
 			return
 		} else if err != nil {
@@ -60,7 +63,7 @@ func handleMetrics(db *sql.DB) http.HandlerFunc {
 			return
 		}
 		since := time.Now().UTC().Add(-parseRange(r.URL.Query().Get("range"), 7*24*time.Hour))
-		metrics, err := storage.GetMetricsByProject(db, id, since)
+		metrics, err := storage.GetMetricsByProject(db, project.ID, since)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -73,24 +76,23 @@ func handleMetrics(db *sql.DB) http.HandlerFunc {
 	}
 }
 
-func parseProjectID(w http.ResponseWriter, r *http.Request, suffix string) (int64, bool) {
+func parseProjectID(w http.ResponseWriter, r *http.Request, suffix string) (string, bool) {
 	if !strings.HasSuffix(r.URL.Path, suffix) {
 		http.NotFound(w, r)
-		return 0, false
+		return "", false
 	}
 	trimmed := strings.TrimPrefix(r.URL.Path, "/api/projects/")
 	trimmed = strings.TrimSuffix(trimmed, suffix)
 	trimmed = strings.Trim(trimmed, "/")
 	if trimmed == "" || strings.Contains(trimmed, "/") {
 		http.NotFound(w, r)
-		return 0, false
+		return "", false
 	}
-	id, err := strconv.ParseInt(trimmed, 10, 64)
-	if err != nil {
+	if _, err := uuid.Parse(trimmed); err != nil {
 		http.Error(w, "invalid id", http.StatusBadRequest)
-		return 0, false
+		return "", false
 	}
-	return id, true
+	return trimmed, true
 }
 
 func parseRange(s string, def time.Duration) time.Duration {

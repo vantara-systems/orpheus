@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -54,5 +55,58 @@ func TestProjectCRUD(t *testing.T) {
 	}
 	if len(projects) != 1 || projects[0].ID != created.ID {
 		t.Fatalf("unexpected project list: %+v", projects)
+	}
+}
+
+func TestMigrationBackfillsProjectUUID(t *testing.T) {
+	migrations := t.TempDir()
+	copyMigration := func(name string) {
+		data, err := os.ReadFile(filepath.Join("..", "..", "migrations", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(migrations, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"0001_init.sql", "0002_add_failure_threshold.sql", "0003_add_cloudflare_worker_identity.sql"} {
+		copyMigration(name)
+	}
+	path := filepath.Join(t.TempDir(), "orpheus.db")
+	db, err := Open(path, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"old-1", "old-2"} {
+		if _, err := db.Exec(`INSERT INTO projects (name, url) VALUES (?, 'https://old.example.com')`, name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+
+	copyMigration("0004_project_uuid.sql")
+	db, err = Open(path, migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	seen := map[string]bool{}
+	rows, err := db.Query(`SELECT uuid FROM projects`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if len(id) != 36 || id[14] != '4' || seen[id] {
+			t.Fatalf("expected distinct v4 uuids, got %q", id)
+		}
+		seen[id] = true
+	}
+	if len(seen) != 2 {
+		t.Fatalf("expected 2 uuids, got %d", len(seen))
 	}
 }

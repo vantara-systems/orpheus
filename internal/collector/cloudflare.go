@@ -260,6 +260,7 @@ func StartCloudflareCollector(ctx context.Context, db *sql.DB, token string, int
 			}
 		}
 	}
+	collect()
 	for {
 		select {
 		case <-ctx.Done():
