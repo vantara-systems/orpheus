@@ -2,8 +2,10 @@ package storage
 
 import (
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -33,15 +35,13 @@ func Open(path, migrationPath string) (*sql.DB, error) {
 		db.Close()
 		return nil, err
 	}
-	dir := migrationPath
-	if info, err := os.Stat(migrationPath); err == nil && !info.IsDir() {
-		dir = filepath.Dir(migrationPath)
-	}
+	dir := migrationDir(migrationPath)
 	migrations, err := filepath.Glob(filepath.Join(dir, "*.sql"))
 	if err != nil {
 		db.Close()
 		return nil, err
 	}
+	migrations = slices.DeleteFunc(migrations, func(m string) bool { return strings.HasSuffix(m, ".down.sql") })
 	sort.Strings(migrations)
 	if len(migrations) == 0 {
 		migrations = []string{migrationPath}
@@ -78,4 +78,32 @@ func Open(path, migrationPath string) (*sql.DB, error) {
 		}
 	}
 	return db, nil
+}
+
+func migrationDir(migrationPath string) string {
+	if info, err := os.Stat(migrationPath); err == nil && !info.IsDir() {
+		return filepath.Dir(migrationPath)
+	}
+	return migrationPath
+}
+
+// Rollback undoes the most recently applied migration using its NAME.down.sql file
+// and returns the migration name.
+func Rollback(db *sql.DB, migrationPath string) (string, error) {
+	var name string
+	if err := db.QueryRow(`SELECT name FROM schema_migrations ORDER BY name DESC LIMIT 1`).Scan(&name); err != nil {
+		return "", err
+	}
+	downFile := filepath.Join(migrationDir(migrationPath), strings.TrimSuffix(name, ".sql")+".down.sql")
+	data, err := os.ReadFile(downFile)
+	if err != nil {
+		return "", fmt.Errorf("no down migration for %s: %w", name, err)
+	}
+	if _, err := db.Exec(string(data)); err != nil {
+		return "", fmt.Errorf("rollback %s: %w", name, err)
+	}
+	if _, err := db.Exec(`DELETE FROM schema_migrations WHERE name = ?`, name); err != nil {
+		return "", err
+	}
+	return name, nil
 }

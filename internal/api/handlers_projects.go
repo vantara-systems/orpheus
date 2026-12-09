@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"github.com/google/uuid"
-	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -39,36 +38,10 @@ func handleProjects(db *sql.DB) http.HandlerFunc {
 			}
 			out := make([]resp, 0, len(projects))
 			for _, p := range projects {
-				checks, err := storage.GetChecksByProject(db, p.ID, time.Time{})
+				status, err := storage.GetProjectStatus(db, p.ID, time.Now().UTC())
 				if err != nil {
 					http.Error(w, err.Error(), http.StatusInternalServerError)
 					return
-				}
-				var isUp bool
-				var last *time.Time
-				var rt *int
-				if len(checks) > 0 {
-					latest := checks[len(checks)-1]
-					isUp = latest.IsUp
-					last = &latest.CheckedAt
-					rt = latest.ResponseTimeMS
-				}
-				since := time.Now().UTC().Add(-24 * time.Hour)
-				recent, err := storage.GetChecksByProject(db, p.ID, since)
-				if err != nil {
-					http.Error(w, err.Error(), http.StatusInternalServerError)
-					return
-				}
-				var uptime float64
-				if len(recent) > 0 {
-					up := 0
-					for _, c := range recent {
-						if c.IsUp {
-							up++
-						}
-					}
-					uptime = float64(up) / float64(len(recent)) * 100
-					uptime = math.Round(uptime*10) / 10
 				}
 				out = append(out, resp{
 					ID:                   p.UUID,
@@ -77,10 +50,10 @@ func handleProjects(db *sql.DB) http.HandlerFunc {
 					CloudflareZoneID:     p.CloudflareZoneID,
 					CloudflareAccountID:  p.CloudflareAccountID,
 					CloudflareWorkerName: p.CloudflareWorkerName,
-					IsUp:                 isUp,
-					LastCheckedAt:        last,
-					ResponseTimeMS:       rt,
-					Uptime24hPercent:     uptime,
+					IsUp:                 status.IsUp,
+					LastCheckedAt:        status.LastCheckedAt,
+					ResponseTimeMS:       status.ResponseTimeMS,
+					Uptime24hPercent:     status.Uptime24hPercent,
 				})
 			}
 			w.Header().Set("Content-Type", "application/json")

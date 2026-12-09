@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestProjectCRUD(t *testing.T) {
@@ -108,5 +109,45 @@ func TestMigrationBackfillsProjectUUID(t *testing.T) {
 	}
 	if len(seen) != 2 {
 		t.Fatalf("expected 2 uuids, got %d", len(seen))
+	}
+}
+
+func TestGetProjectStatus(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "orpheus.db"), filepath.Join("..", "..", "migrations", "0001_init.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	p, err := CreateProject(db, Project{Name: "s", URL: "https://s.example.com", IsActive: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	empty, err := GetProjectStatus(db, p.ID, time.Now().UTC())
+	if err != nil || empty.IsUp || empty.LastCheckedAt != nil || empty.Uptime24hPercent != 0 {
+		t.Fatalf("no checks: %+v, %v", empty, err)
+	}
+
+	now := time.Now().UTC()
+	rt := 120
+	for _, c := range []Check{
+		{ProjectID: p.ID, CheckedAt: now.Add(-48 * time.Hour), IsUp: false}, // outside the 24h window
+		{ProjectID: p.ID, CheckedAt: now.Add(-3 * time.Hour), IsUp: false},
+		{ProjectID: p.ID, CheckedAt: now.Add(-2 * time.Hour), IsUp: true},
+		{ProjectID: p.ID, CheckedAt: now.Add(-1 * time.Hour), IsUp: true, ResponseTimeMS: &rt},
+	} {
+		if _, err := InsertCheck(db, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := GetProjectStatus(db, p.ID, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.IsUp || got.ResponseTimeMS == nil || *got.ResponseTimeMS != 120 || got.LastCheckedAt == nil {
+		t.Fatalf("latest check not reflected: %+v", got)
+	}
+	if got.Uptime24hPercent != 66.7 { // 2 of 3 checks inside the window
+		t.Fatalf("uptime = %v, want 66.7", got.Uptime24hPercent)
 	}
 }

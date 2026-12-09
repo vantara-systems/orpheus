@@ -3,6 +3,7 @@ package storage
 import (
 	"database/sql"
 	"github.com/google/uuid"
+	"math"
 	"time"
 )
 
@@ -140,4 +141,37 @@ func GetProjectByUUID(db *sql.DB, id string) (Project, error) {
 		return Project{}, err
 	}
 	return GetProject(db, internal)
+}
+
+// ProjectStatus is a project's latest check plus its uptime over the last 24 hours.
+type ProjectStatus struct {
+	IsUp             bool
+	LastCheckedAt    *time.Time
+	ResponseTimeMS   *int
+	Uptime24hPercent float64
+}
+
+func GetProjectStatus(db *sql.DB, projectID int64, now time.Time) (ProjectStatus, error) {
+	var status ProjectStatus
+	latest, err := scanCheck(db.QueryRow(`
+		SELECT id, project_id, checked_at, is_up, status_code, response_time_ms, error_message
+		FROM checks WHERE project_id = ? ORDER BY checked_at DESC, id DESC LIMIT 1`, projectID))
+	if err != nil && err != sql.ErrNoRows {
+		return ProjectStatus{}, err
+	}
+	if err == nil {
+		status.IsUp = latest.IsUp
+		status.LastCheckedAt = &latest.CheckedAt
+		status.ResponseTimeMS = latest.ResponseTimeMS
+	}
+	var total, up int
+	if err := db.QueryRow(`
+		SELECT COUNT(*), COALESCE(SUM(is_up), 0) FROM checks WHERE project_id = ? AND checked_at >= ?`,
+		projectID, now.Add(-24*time.Hour)).Scan(&total, &up); err != nil {
+		return ProjectStatus{}, err
+	}
+	if total > 0 {
+		status.Uptime24hPercent = math.Round(float64(up)/float64(total)*1000) / 10
+	}
+	return status, nil
 }
