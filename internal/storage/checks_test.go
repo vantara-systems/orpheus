@@ -92,7 +92,7 @@ func TestGetCheckBucketStats(t *testing.T) {
 	InsertCheck(db, Check{ProjectID: project.ID, CheckedAt: baseTime.Add(55 * time.Minute), IsUp: false})
 	InsertCheck(db, Check{ProjectID: project.ID, CheckedAt: baseTime.Add(60 * time.Minute), IsUp: true})
 
-	stats, err := GetCheckBucketStats(db, project.ID, baseTime, windowEnd, 60)
+	stats, err := GetCheckBucketStats(db, project.ID, baseTime, windowEnd, 60, 2000)
 	if err != nil {
 		t.Fatalf("GetCheckBucketStats failed: %v", err)
 	}

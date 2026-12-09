@@ -2,11 +2,13 @@ package storage
 
 import (
 	"database/sql"
+	"github.com/google/uuid"
 	"time"
 )
 
 type Project struct {
-	ID                   int64     `json:"id"`
+	ID                   int64     `json:"-"`
+	UUID                 string    `json:"id"`
 	Name                 string    `json:"name"`
 	URL                  string    `json:"url"`
 	CloudflareZoneID     *string   `json:"cloudflare_zone_id"`
@@ -29,9 +31,12 @@ func (p Project) Threshold(fallback int) int {
 }
 
 func CreateProject(db *sql.DB, project Project) (Project, error) {
+	if project.UUID == "" {
+		project.UUID = uuid.NewString()
+	}
 	result, err := db.Exec(`
-		INSERT INTO projects (name, url, cloudflare_zone_id, cloudflare_account_id, cloudflare_worker_name, check_interval_seconds, failure_threshold, is_active)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, project.Name, project.URL, project.CloudflareZoneID,
+		INSERT INTO projects (uuid, name, url, cloudflare_zone_id, cloudflare_account_id, cloudflare_worker_name, check_interval_seconds, failure_threshold, is_active)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, project.UUID, project.Name, project.URL, project.CloudflareZoneID,
 		project.CloudflareAccountID, project.CloudflareWorkerName,
 		project.CheckIntervalSeconds, project.FailureThreshold, project.IsActive)
 	if err != nil {
@@ -50,9 +55,9 @@ func GetProject(db *sql.DB, id int64) (Project, error) {
 	var zoneID, accountID, workerName sql.NullString
 	var threshold sql.NullInt64
 	err := db.QueryRow(`
-		SELECT id, name, url, cloudflare_zone_id, cloudflare_account_id, cloudflare_worker_name, check_interval_seconds, failure_threshold, is_active, created_at
+		SELECT id, uuid, name, url, cloudflare_zone_id, cloudflare_account_id, cloudflare_worker_name, check_interval_seconds, failure_threshold, is_active, created_at
 		FROM projects WHERE id = ?`, id).Scan(
-		&project.ID, &project.Name, &project.URL, &zoneID, &accountID, &workerName,
+		&project.ID, &project.UUID, &project.Name, &project.URL, &zoneID, &accountID, &workerName,
 		&project.CheckIntervalSeconds, &threshold, &project.IsActive, &project.CreatedAt)
 	if err != nil {
 		return Project{}, err
@@ -74,7 +79,7 @@ func GetProject(db *sql.DB, id int64) (Project, error) {
 
 func ListProjects(db *sql.DB) ([]Project, error) {
 	rows, err := db.Query(`
-		SELECT id, name, url, cloudflare_zone_id, cloudflare_account_id, cloudflare_worker_name, check_interval_seconds, failure_threshold, is_active, created_at
+		SELECT id, uuid, name, url, cloudflare_zone_id, cloudflare_account_id, cloudflare_worker_name, check_interval_seconds, failure_threshold, is_active, created_at
 		FROM projects ORDER BY id`)
 	if err != nil {
 		return nil, err
@@ -86,7 +91,7 @@ func ListProjects(db *sql.DB) ([]Project, error) {
 		var project Project
 		var zoneID, accountID, workerName sql.NullString
 		var threshold sql.NullInt64
-		if err := rows.Scan(&project.ID, &project.Name, &project.URL, &zoneID, &accountID, &workerName,
+		if err := rows.Scan(&project.ID, &project.UUID, &project.Name, &project.URL, &zoneID, &accountID, &workerName,
 			&project.CheckIntervalSeconds, &threshold, &project.IsActive, &project.CreatedAt); err != nil {
 			return nil, err
 		}
@@ -126,4 +131,13 @@ func UpdateProject(db *sql.DB, project Project) error {
 		return sql.ErrNoRows
 	}
 	return nil
+}
+
+// GetProjectByUUID looks a project up by its public id.
+func GetProjectByUUID(db *sql.DB, id string) (Project, error) {
+	var internal int64
+	if err := db.QueryRow(`SELECT id FROM projects WHERE uuid = ?`, id).Scan(&internal); err != nil {
+		return Project{}, err
+	}
+	return GetProject(db, internal)
 }

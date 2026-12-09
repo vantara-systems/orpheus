@@ -33,7 +33,7 @@ func TestUptimeEndpoint_Validation(t *testing.T) {
 	}
 
 	// Invalid window
-	req = httptest.NewRequest(http.MethodGet, "/api/uptime?window=30d", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/uptime?window=90d", nil)
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest {
@@ -201,8 +201,8 @@ func TestUptimeEndpoint_BucketStatusesAndUptime(t *testing.T) {
 	}
 
 	res := results[0]
-	if res.ProjectID != activeProj.ID {
-		t.Fatalf("expected project_id %d, got %d", activeProj.ID, res.ProjectID)
+	if res.ProjectID != activeProj.UUID {
+		t.Fatalf("expected project_id %s, got %s", activeProj.UUID, res.ProjectID)
 	}
 
 	// Total checks: 2 (b1) + 2 (b2) + 2 (b3) = 6 checks.
@@ -244,5 +244,44 @@ func TestUptimeEndpoint_BucketStatusesAndUptime(t *testing.T) {
 	b3 := res.Buckets[3]
 	if b3.Status != "degraded" || b3.Checks != 2 || b3.Failed != 1 {
 		t.Fatalf("expected bucket 3 to be degraded with 2 checks and 1 failed, got %+v", b3)
+	}
+}
+
+func TestUptimeEndpoint_SlowUpCheckIsDegraded(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "orpheus.db"), filepath.Join("..", "..", "migrations", "0001_init.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	p, err := storage.CreateProject(db, storage.Project{Name: "Slow", URL: "https://slow.example.com", IsActive: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
+	uptimeNowFunc = func() time.Time { return now }
+	defer func() { uptimeNowFunc = func() time.Time { return time.Now().UTC() } }()
+
+	slow := degradedMS + 1
+	if _, err := storage.InsertCheck(db, storage.Check{ProjectID: p.ID, CheckedAt: now.Add(-30 * time.Minute), IsUp: true, ResponseTimeMS: &slow}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, window := range []string{"1h", "30d"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/uptime?window="+window+"&buckets=1", nil)
+		rec := httptest.NewRecorder()
+		NewRouter(db, "").ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("window %s: status %d", window, rec.Code)
+		}
+		var res []projectUptimeResponse
+		if err := json.NewDecoder(rec.Body).Decode(&res); err != nil {
+			t.Fatal(err)
+		}
+		if got := res[0].Buckets[0].Status; got != "degraded" {
+			t.Fatalf("window %s: expected degraded, got %s", window, got)
+		}
+		if res[0].UptimePercent != 100 {
+			t.Fatalf("slow-but-up check must count as up, got %v", res[0].UptimePercent)
+		}
 	}
 }

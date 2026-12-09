@@ -8,6 +8,9 @@ import (
 const defaultCheckIntervalSeconds = 60
 const defaultFailureThreshold = 3
 
+// Must exceed the longest dashboard window (30d).
+const defaultRetentionDays = 35
+
 type Config struct {
 	TelegramBotToken     string
 	TelegramChatID       string
@@ -15,6 +18,8 @@ type Config struct {
 	DBPath               string
 	CheckIntervalSeconds int
 	FailureThreshold     int
+	HeartbeatURL         string
+	RetentionDays        int
 }
 
 func Load() Config {
@@ -25,6 +30,8 @@ func Load() Config {
 		DBPath:               getEnv("DB_PATH", "./data/orpheus.db"),
 		CheckIntervalSeconds: getPositiveInt("CHECK_INTERVAL_SECONDS", defaultCheckIntervalSeconds),
 		FailureThreshold:     getPositiveInt("FAILURE_THRESHOLD", defaultFailureThreshold),
+		HeartbeatURL:         os.Getenv("HEARTBEAT_URL"),
+		RetentionDays:        getPositiveInt("RETENTION_DAYS", defaultRetentionDays),
 	}
 }
 

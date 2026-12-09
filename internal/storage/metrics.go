@@ -7,7 +7,7 @@ import (
 
 type Metric struct {
 	ID            int64     `json:"id"`
-	ProjectID     int64     `json:"project_id"`
+	ProjectID     int64     `json:"-"`
 	PeriodStart   time.Time `json:"period_start"`
 	RequestsCount int       `json:"requests_count"`
 	ErrorCount    int       `json:"error_count"`

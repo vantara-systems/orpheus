@@ -66,7 +66,7 @@ function NoAnalytics({ text }: { text: string }) {
   )
 }
 
-export default function ProjectDetail({ projectId }: { projectId: number }) {
+export default function ProjectDetail({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<Project | null>(null)
   const [checks, setChecks] = useState<Check[]>([])
   const [metrics, setMetrics] = useState<Metric[]>([])
@@ -135,21 +135,12 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
     .filter((m) => m.requests_count > 0)
     .map((m) => [Date.parse(m.period_start), Math.round((m.error_count / m.requests_count) * 10000) / 100])
 
-  const p50: [number, number][] = metrics
-    .filter((m) => m.p50_response_ms != null)
-    .map((m) => [Date.parse(m.period_start), m.p50_response_ms as number])
-
-  const p99: [number, number][] = metrics
-    .filter((m) => m.p99_response_ms != null)
-    .map((m) => [Date.parse(m.period_start), m.p99_response_ms as number])
-
   const traffic: [number, number][] = metrics.map((m) => [Date.parse(m.period_start), m.requests_count])
 
   const statusSeries = statusCodeSeries(checks)
 
   const hasResponseData = responseTime.length > 0
   const hasErrorData = errorRate.length > 0
-  const hasLatencyData = p50.length > 0 || p99.length > 0
   const hasTrafficData = traffic.length > 0
   const hasStatusData = checks.length > 0
 
@@ -203,7 +194,7 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
           />
         </Panel>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+        <div className="grid grid-cols-1 gap-6 [&>*]:min-w-0">
         {/* Status code distribution */}
         <Panel className="p-4 sm:p-6">
           <h2 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Status codes · last 24h</h2>
@@ -240,27 +231,6 @@ export default function ProjectDetail({ projectId }: { projectId: number }) {
                   barMaxWidth: 20,
                 })),
               }}
-            />
-          )}
-        </Panel>
-
-        {/* Latency p50/p99 chart */}
-        <Panel className="p-4 sm:p-6">
-          <h2 className="mb-3 text-sm font-semibold text-[var(--color-text)]">Latency p50 / p99 · last 7 days</h2>
-          {!hasLatencyData ? (
-            <NoAnalytics text="Edge latency comes from zone HTTP analytics. Worker projects report request counts only." />
-          ) : (
-            <TimeseriesChart
-              echarts={echarts}
-              isDarkMode
-              data={[
-                { name: "p50 (ms)", data: p50, color: "#98a1ad" },
-                { name: "p99 (ms)", data: p99, color: "#e7e9ee" },
-              ]}
-              height={220}
-              yAxisName="ms"
-              tooltipValueFormat={(value) => `${Math.round(value)} ms`}
-              ariaDescription={`p50 and p99 latency history for ${project.name} over the last 7 days, measured in milliseconds`}
             />
           )}
         </Panel>

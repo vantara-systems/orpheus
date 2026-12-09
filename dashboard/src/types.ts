@@ -9,13 +9,13 @@ export interface UptimeBucket {
 }
 
 export interface ProjectUptime {
-  project_id: number
+  project_id: string
   uptime_percent: number
   buckets: UptimeBucket[]
 }
 
 export interface Project {
-  id: number
+  id: string
   name: string
   url: string
   cloudflare_zone_id?: string | null
@@ -29,7 +29,7 @@ export interface Project {
 
 export interface Incident {
   id: number
-  project_id: number
+  project_id: string
   type: string
   started_at: string
   resolved_at: string | null
@@ -57,3 +57,12 @@ export interface OverviewDataState {
   error: string | null
   refetch: () => Promise<void>
 }
+
+export type UptimeWindow = "1h" | "24h" | "7d" | "30d"
+
+export const UPTIME_WINDOWS: { value: UptimeWindow; label: string; bar: string }[] = [
+  { value: "1h", label: "1h", bar: "1 min" },
+  { value: "24h", label: "24h", bar: "24 min" },
+  { value: "7d", label: "7d", bar: "2.8 h" },
+  { value: "30d", label: "30d", bar: "12 h" },
+]

@@ -241,3 +241,35 @@ func TestCloudflareErrorSpikeIncident(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestStartCloudflareCollectorCollectsImmediately(t *testing.T) {
+	db, err := storage.Open(filepath.Join(t.TempDir(), "orpheus.db"), filepath.Join("..", "..", "migrations", "0001_init.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	zone := "zone-now"
+	p, err := storage.CreateProject(db, storage.Project{Name: "now", URL: "https://example.com", CloudflareZoneID: &zone, IsActive: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"data":{"viewer":{"zones":[{"httpRequestsAdaptiveGroups":[{"count":10,"sum":{"errors":0},"quantiles":{"p50":90,"p99":210}}]}]}}}`))
+	}))
+	defer server.Close()
+	orig := cloudflareEndpoint
+	cloudflareEndpoint = server.URL
+	defer func() { cloudflareEndpoint = orig }()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// The 1h tick never fires in this test, so any metric came from the startup collect.
+	go StartCloudflareCollector(ctx, db, "token", time.Hour, "", "", func(_, _, _ string) error { return nil })
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if m, _ := storage.GetMetricsByProject(db, p.ID, time.Time{}); len(m) > 0 {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("expected a metric right after start")
+}

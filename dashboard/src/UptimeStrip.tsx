@@ -5,6 +5,7 @@ import type { BucketStatus, UptimeBucket } from "./types"
 export interface UptimeStripProps {
   projectName: string
   uptimePercent: number
+  windowLabel?: string
   buckets?: UptimeBucket[]
   className?: string
 }
@@ -54,6 +55,7 @@ function getChecksDescription(checks: number, failed: number, status: BucketStat
 export default function UptimeStrip({
   projectName,
   uptimePercent,
+  windowLabel = "24h",
   buckets = [],
   className = "",
 }: UptimeStripProps) {
@@ -75,8 +77,8 @@ export default function UptimeStrip({
 
   const hasChecks = buckets.some((b) => b.checks > 0)
   const ariaLabel = hasChecks
-    ? `${projectName}: ${formatUptime(uptimePercent)} uptime over the last 24 hours`
-    : `${projectName}: no checks in the last 24 hours`
+    ? `${projectName}: ${formatUptime(uptimePercent)} uptime over the last ${windowLabel}`
+    : `${projectName}: no checks in the last ${windowLabel}`
 
   // For responsive behavior: show last 30 buckets on <768px
   const cutoffIndex = totalBuckets - 30

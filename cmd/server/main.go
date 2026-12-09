@@ -28,6 +28,9 @@ func main() {
 	go collector.Run(ctx, db, collector.Ping, cfg.FailureThreshold, cfg.TelegramBotToken, cfg.TelegramChatID, nil, 10*time.Second)
 	go collector.StartCloudflareCollector(ctx, db, cfg.CloudflareAPIToken, time.Hour, cfg.TelegramBotToken, cfg.TelegramChatID, nil)
 
+	go collector.StartHeartbeat(ctx, cfg.HeartbeatURL, time.Minute)
+	go collector.StartRetention(ctx, db, time.Duration(cfg.RetentionDays)*24*time.Hour, time.Hour)
+
 	router := api.NewRouter(db, cfg.CloudflareAPIToken)
 	srv := &http.Server{Addr: ":8080", Handler: router}
 	go func() {

@@ -10,7 +10,7 @@ import echarts from "./echarts"
 
 type Incident = {
   id: number
-  project_id: number
+  project_id: string
   project_name: string | null
   type: string
   started_at: string

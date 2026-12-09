@@ -7,6 +7,7 @@ import type {
   Project,
   ProjectUptime,
   ProjectWithUptime,
+  UptimeWindow,
 } from "./types"
 
 export function computeMedian(values: number[]): number | null {
@@ -51,7 +52,7 @@ const DEFAULT_SUMMARY: OverviewSummary = {
   medianResponseMs: null,
 }
 
-export function useOverviewData(): OverviewDataState {
+export function useOverviewData(window: UptimeWindow = "24h"): OverviewDataState {
   const [projects, setProjects] = useState<ProjectWithUptime[]>([])
   const [summary, setSummary] = useState<OverviewSummary>(DEFAULT_SUMMARY)
   const [loading, setLoading] = useState(true)
@@ -62,10 +63,10 @@ export function useOverviewData(): OverviewDataState {
       const [projectsData, incidentsData, uptimeData] = await Promise.all([
         getJson<Project[]>("/api/projects"),
         getJson<Incident[]>("/api/incidents"),
-        getJson<ProjectUptime[]>("/api/uptime?window=24h&buckets=60"),
+        getJson<ProjectUptime[]>(`/api/uptime?window=${window}&buckets=60`),
       ])
 
-      const uptimeMap = new Map<number, ProjectUptime>()
+      const uptimeMap = new Map<string, ProjectUptime>()
       for (const item of uptimeData) {
         uptimeMap.set(item.project_id, item)
       }
@@ -85,7 +86,7 @@ export function useOverviewData(): OverviewDataState {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [window])
 
   useEffect(() => {
     let ignore = false

@@ -16,7 +16,7 @@ const NAV_ITEMS: { route: AppRoute; href: string; label: string; icon: React.Ele
 ]
 
 const PAGE_META: Record<AppRoute, { title: string; subtitle: string }> = {
-  overview: { title: "Overview", subtitle: "HTTP uptime over the last 24 hours" },
+  overview: { title: "Overview", subtitle: "HTTP uptime" },
   incidents: { title: "Incidents", subtitle: "Open and resolved events" },
   import: { title: "Import Cloudflare", subtitle: "Add zones and Workers to monitoring" },
   detail: { title: "Project detail", subtitle: "Uptime, response time, and analytics" },

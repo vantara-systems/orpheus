@@ -15,6 +15,9 @@ var uptimeNowFunc = func() time.Time {
 	return time.Now().UTC()
 }
 
+// shortcut: fixed latency threshold for "degraded", make it per-project when needed.
+const degradedMS = 2000
+
 type bucketResponse struct {
 	Start  string `json:"start"`
 	End    string `json:"end"`
@@ -24,7 +27,7 @@ type bucketResponse struct {
 }
 
 type projectUptimeResponse struct {
-	ProjectID     int64            `json:"project_id"`
+	ProjectID     string           `json:"project_id"`
 	UptimePercent float64          `json:"uptime_percent"`
 	Buckets       []bucketResponse `json:"buckets"`
 }
@@ -46,8 +49,12 @@ func handleUptime(db *sql.DB) http.HandlerFunc {
 		}
 		var windowDuration time.Duration
 		switch windowParam {
+		case "1h":
+			windowDuration = time.Hour
 		case "24h":
 			windowDuration = 24 * time.Hour
+		case "30d":
+			windowDuration = 30 * 24 * time.Hour
 		case "7d":
 			windowDuration = 7 * 24 * time.Hour
 		default:
@@ -104,7 +111,7 @@ func handleUptime(db *sql.DB) http.HandlerFunc {
 				}
 			}
 
-			stats, err := storage.GetCheckBucketStats(db, p.ID, windowStart, windowEnd, buckets)
+			stats, err := storage.GetCheckBucketStats(db, p.ID, windowStart, windowEnd, buckets, degradedMS)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -121,7 +128,7 @@ func handleUptime(db *sql.DB) http.HandlerFunc {
 						bucketList[s.BucketIndex].Status = "no_data"
 					} else if s.FailedChecks == s.TotalChecks {
 						bucketList[s.BucketIndex].Status = "down"
-					} else if s.FailedChecks > 0 {
+					} else if s.FailedChecks > 0 || s.SlowChecks > 0 {
 						bucketList[s.BucketIndex].Status = "degraded"
 					} else {
 						bucketList[s.BucketIndex].Status = "up"
@@ -138,7 +145,7 @@ func handleUptime(db *sql.DB) http.HandlerFunc {
 			}
 
 			responses = append(responses, projectUptimeResponse{
-				ProjectID:     p.ID,
+				ProjectID:     p.UUID,
 				UptimePercent: uptime,
 				Buckets:       bucketList,
 			})

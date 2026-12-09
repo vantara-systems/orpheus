@@ -7,7 +7,7 @@ import (
 
 type Check struct {
 	ID             int64     `json:"id"`
-	ProjectID      int64     `json:"project_id"`
+	ProjectID      int64     `json:"-"`
 	CheckedAt      time.Time `json:"checked_at"`
 	IsUp           bool      `json:"is_up"`
 	StatusCode     *int      `json:"status_code"`
@@ -102,9 +102,10 @@ type BucketStat struct {
 	BucketIndex  int
 	TotalChecks  int
 	FailedChecks int
+	SlowChecks   int
 }
 
-func GetCheckBucketStats(db *sql.DB, projectID int64, start, end time.Time, bucketCount int) ([]BucketStat, error) {
+func GetCheckBucketStats(db *sql.DB, projectID int64, start, end time.Time, bucketCount int, slowMS int) ([]BucketStat, error) {
 	windowDuration := end.Sub(start)
 	bucketSeconds := windowDuration.Seconds() / float64(bucketCount)
 	startUnix := start.Unix()
@@ -113,12 +114,13 @@ func GetCheckBucketStats(db *sql.DB, projectID int64, start, end time.Time, buck
 		SELECT
 			MIN(? - 1, MAX(0, CAST((strftime('%s', substr(checked_at, 1, 19)) - ?) / ? AS INTEGER))) AS bucket_idx,
 			COUNT(*),
-			COALESCE(SUM(CASE WHEN is_up = 0 THEN 1 ELSE 0 END), 0)
+			COALESCE(SUM(CASE WHEN is_up = 0 THEN 1 ELSE 0 END), 0),
+			COALESCE(SUM(CASE WHEN is_up = 1 AND response_time_ms > ? THEN 1 ELSE 0 END), 0)
 		FROM checks
 		WHERE project_id = ? AND checked_at >= ? AND checked_at <= ?
 		GROUP BY bucket_idx
 		ORDER BY bucket_idx`,
-		bucketCount, startUnix, bucketSeconds, projectID, start, end)
+		bucketCount, startUnix, bucketSeconds, slowMS, projectID, start, end)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +129,7 @@ func GetCheckBucketStats(db *sql.DB, projectID int64, start, end time.Time, buck
 	var stats []BucketStat
 	for rows.Next() {
 		var s BucketStat
-		if err := rows.Scan(&s.BucketIndex, &s.TotalChecks, &s.FailedChecks); err != nil {
+		if err := rows.Scan(&s.BucketIndex, &s.TotalChecks, &s.FailedChecks, &s.SlowChecks); err != nil {
 			return nil, err
 		}
 		stats = append(stats, s)
@@ -136,4 +138,13 @@ func GetCheckBucketStats(db *sql.DB, projectID int64, start, end time.Time, buck
 		return nil, err
 	}
 	return stats, nil
+}
+
+// DeleteChecksBefore returns how many rows it removed.
+func DeleteChecksBefore(db *sql.DB, before time.Time) (int64, error) {
+	res, err := db.Exec(`DELETE FROM checks WHERE checked_at < ?`, before)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
