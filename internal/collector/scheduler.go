@@ -119,42 +119,17 @@ func runProject(ctx context.Context, db *sql.DB, p storage.Project, ping Pinger,
 			log.Printf("check insert failed: %v", err)
 			return
 		}
-		n := p.Threshold(failureThreshold)
 		if !saved.IsUp {
-			incident, err := detector.CheckDowntime(db, p.ID, n)
-			if err != nil {
+			if _, err := detector.CheckDowntime(db, p.ID, p.Threshold(failureThreshold)); err != nil {
 				log.Printf("downtime check failed: %v", err)
-			} else if incident != nil {
-				message := fmt.Sprintf("[%s] Down\nURL: %s", p.Name, p.URL)
-				sent, err := storage.AlertSent(db, incident.ID, "telegram", message)
-				if err != nil {
-					log.Printf("alert lookup failed: %v", err)
-				} else if !sent {
-					if err := sendAlert(botToken, chatID, message); err != nil {
-						log.Printf("telegram alert failed: %v", err)
-					} else if err := storage.InsertAlert(db, incident.ID, "telegram", message); err != nil {
-						log.Printf("alert log failed: %v", err)
-					}
-				}
 			}
-		} else {
-			incident, err := detector.ResolveDowntime(db, p.ID, true)
-			if err != nil {
-				log.Printf("resolve check failed: %v", err)
-			} else if incident != nil {
-				message := fmt.Sprintf("[%s] Recovered\nURL: %s", p.Name, p.URL)
-				sent, err := storage.AlertSent(db, incident.ID, "telegram", message)
-				if err != nil {
-					log.Printf("alert lookup failed: %v", err)
-				} else if !sent {
-					if err := sendAlert(botToken, chatID, message); err != nil {
-						log.Printf("telegram alert failed: %v", err)
-					} else if err := storage.InsertAlert(db, incident.ID, "telegram", message); err != nil {
-						log.Printf("alert log failed: %v", err)
-					}
-				}
-			}
+		} else if _, err := detector.ResolveDowntime(db, p.ID, true); err != nil {
+			log.Printf("resolve check failed: %v", err)
 		}
+		notifyIncident(db, p.ID, "downtime",
+			fmt.Sprintf("[%s] Down\nURL: %s", p.Name, p.URL),
+			fmt.Sprintf("[%s] Recovered\nURL: %s", p.Name, p.URL),
+			botToken, chatID, sendAlert)
 	}
 	store()
 	for {
