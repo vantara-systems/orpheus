@@ -224,40 +224,16 @@ func StartCloudflareCollector(ctx context.Context, db *sql.DB, token string, int
 				continue
 			}
 			if m.RequestsCount > 0 && float64(m.ErrorCount)/float64(m.RequestsCount) > 0.05 {
-				incident, err := detector.CheckErrorSpike(db, m.ProjectID, m.ErrorCount, m.RequestsCount, 0.05)
-				if err != nil {
+				if _, err := detector.CheckErrorSpike(db, m.ProjectID, m.ErrorCount, m.RequestsCount, 0.05); err != nil {
 					log.Printf("error spike check failed: %v", err)
-				} else if incident != nil {
-					message := fmt.Sprintf("[%s] Error spike\nURL: %s", project.Name, project.URL)
-					sent, err := storage.AlertSent(db, incident.ID, "telegram", message)
-					if err != nil {
-						log.Printf("alert lookup failed: %v", err)
-					} else if !sent {
-						if err := sendAlert(botToken, chatID, message); err != nil {
-							log.Printf("telegram alert failed: %v", err)
-						} else if err := storage.InsertAlert(db, incident.ID, "telegram", message); err != nil {
-							log.Printf("alert log failed: %v", err)
-						}
-					}
 				}
-			} else {
-				incident, err := detector.ResolveErrorSpike(db, m.ProjectID, m.ErrorCount, m.RequestsCount, 0.05)
-				if err != nil {
-					log.Printf("error spike resolve failed: %v", err)
-				} else if incident != nil {
-					message := fmt.Sprintf("[%s] Error recovered\nURL: %s", project.Name, project.URL)
-					sent, err := storage.AlertSent(db, incident.ID, "telegram", message)
-					if err != nil {
-						log.Printf("alert lookup failed: %v", err)
-					} else if !sent {
-						if err := sendAlert(botToken, chatID, message); err != nil {
-							log.Printf("telegram alert failed: %v", err)
-						} else if err := storage.InsertAlert(db, incident.ID, "telegram", message); err != nil {
-							log.Printf("alert log failed: %v", err)
-						}
-					}
-				}
+			} else if _, err := detector.ResolveErrorSpike(db, m.ProjectID, m.ErrorCount, m.RequestsCount, 0.05); err != nil {
+				log.Printf("error spike resolve failed: %v", err)
 			}
+			notifyIncident(db, m.ProjectID, "error_spike",
+				fmt.Sprintf("[%s] Error spike\nURL: %s", project.Name, project.URL),
+				fmt.Sprintf("[%s] Error recovered\nURL: %s", project.Name, project.URL),
+				botToken, chatID, sendAlert)
 		}
 	}
 	collect()

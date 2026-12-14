@@ -17,10 +17,13 @@ func TestSendTelegramAlert(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, want := range []string{`"chat_id":"CHAT"`, `"text":"down"`, `"parse_mode":"Markdown"`} {
+		for _, want := range []string{`"chat_id":"CHAT"`, `"text":"down"`} {
 			if !strings.Contains(string(body), want) {
 				t.Errorf("body %q does not contain %q", body, want)
 			}
+		}
+		if strings.Contains(string(body), "parse_mode") {
+			t.Errorf("body %q must be plain text", body)
 		}
 		w.WriteHeader(http.StatusOK)
 	}))
